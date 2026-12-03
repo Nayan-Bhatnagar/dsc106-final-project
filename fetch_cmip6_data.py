@@ -4,7 +4,10 @@ Imports and processes actual CMIP6 thermosteric + dynamic sea level rise data
 (variables 'zos' + 'zostoga') from the Google Cloud Public CMIP6 archive
 using the ACCESS-CM2 Earth System Model (member r1i1p1f1).
 
-Caches the processed ACCESS-CM2 anomalies locally in data/access_cm2_cache.npz
+Each map value is a 10-year average (e.g. "2050" = 2041-2050) to smooth out
+year-to-year noise like El Nino. Saves one value per decade from 2020 to 2100.
+
+Caches the processed ACCESS-CM2 anomalies locally in data/access_cm2_decades.npz
 and regrids onto a true, uniform geographic grid (lat/lon) in data/ocean_grid.json.
 """
 
@@ -24,15 +27,16 @@ def main():
         print("Please install via: pip install xarray zarr gcsfs cftime pandas")
         sys.exit(1)
 
-    cache_path = "data/access_cm2_cache.npz"
+    # Decades shown on the year slider. "2050" means the 2041-2050 average.
+    YEARS = [2020, 2030, 2040, 2050, 2060, 2070, 2080, 2090, 2100]
+
+    cache_path = "data/access_cm2_decades.npz"
 
     if os.path.exists(cache_path):
-        print(f"Loading cached CMIP6 ACCESS-CM2 anomaly fields from {cache_path}...")
+        print(f"Loading cached CMIP6 ACCESS-CM2 decade averages from {cache_path}...")
         cache = np.load(cache_path)
-        h_2050_full = cache["high_2050"]
-        h_2100_full = cache["high_2100"]
-        l_2050_full = cache["low_2050"]
-        l_2100_full = cache["low_2100"]
+        high_full = cache["high"]   # shape (n_years, lat, lon)
+        low_full = cache["low"]
         lat_full = cache["lats"]
         lon_full = cache["lons"]
         need_download = False
@@ -89,28 +93,22 @@ def main():
         high_chg = to_change(ssp585_zos, ssp585_zostoga)
         low_chg = to_change(ssp126_zos, ssp126_zostoga)
 
-        h_2050_full = high_chg.sel(year=2050).values
-        h_2100_full = high_chg.sel(year=2100).values
-        l_2050_full = low_chg.sel(year=2050).values
-        l_2100_full = low_chg.sel(year=2100).values
+        # 10-year average ending in each decade year (e.g. 2041-2050 for 2050)
+        def decade_mean(chg, yr):
+            return chg.sel(year=slice(yr - 9, yr)).mean("year")
+
+        high_full = np.stack([decade_mean(high_chg, yr).values for yr in YEARS])
+        low_full = np.stack([decade_mean(low_chg, yr).values for yr in YEARS])
         lat_full = high_chg.latitude.values
         lon_full = high_chg.longitude.values
 
-        print(f"Caching processed {SOURCE} anomalies to {cache_path}...")
-        np.savez_compressed(
-            cache_path,
-            high_2050=h_2050_full,
-            high_2100=h_2100_full,
-            low_2050=l_2050_full,
-            low_2100=l_2100_full,
-            lats=lat_full,
-            lons=lon_full
-        )
+        print(f"Caching {SOURCE} decade averages to {cache_path}...")
+        np.savez_compressed(cache_path, high=high_full, low=low_full, lats=lat_full, lons=lon_full)
 
         # Study Regions as defined in the proposal notebook
         regions_def = {
             "west-coast":      {"name": "US West Coast",         "box": (32, 48, 230, 243)},
-            "east-coast":      {"name": "US East Coast",         "box": (30, 44, 280, 292)},
+            "northeast":       {"name": "US Northeast Coast",    "box": (38, 45, 286, 293)},  # NJ to Maine
             "gulf-coast":      {"name": "US Gulf of Mexico",     "box": (18, 30, 262, 278)},
             "hawaii":          {"name": "Hawaii",                "box": (18, 23, 199, 206)},
             "bangladesh":      {"name": "Bangladesh & Bay of Bengal", "box": (18, 24, 85, 93)},
@@ -132,30 +130,30 @@ def main():
         with open("data/scenarios.json", "r") as f:
             scenarios_json = json.load(f)
 
-        for yr in [2050, 2100]:
-            h_val = float(high_chg.sel(year=yr).weighted(w_glob).mean(dim=high_chg.latitude.dims).values)
-            l_val = float(low_chg.sel(year=yr).weighted(w_glob).mean(dim=low_chg.latitude.dims).values)
+        def set_metric(reg_key, scen, yr, val):
+            scenarios_json["regions"][reg_key]["metrics"][scen][str(yr)] = {
+                "rise_cm": round(val, 1), "rise_in": round(val / 2.54, 1)}
+
+        for yr in YEARS:
+            h_val = float(decade_mean(high_chg, yr).weighted(w_glob).mean(dim=high_chg.latitude.dims).values)
+            l_val = float(decade_mean(low_chg, yr).weighted(w_glob).mean(dim=low_chg.latitude.dims).values)
             for reg_target in ["global", "conclusion"]:
                 if reg_target in scenarios_json["regions"]:
-                    if str(yr) in scenarios_json["regions"][reg_target]["metrics"]["ssp585"]:
-                        scenarios_json["regions"][reg_target]["metrics"]["ssp585"][str(yr)]["rise_cm"] = round(h_val, 1)
-                        scenarios_json["regions"][reg_target]["metrics"]["ssp585"][str(yr)]["rise_in"] = round(h_val / 2.54, 1)
-                    if str(yr) in scenarios_json["regions"][reg_target]["metrics"]["ssp126"]:
-                        scenarios_json["regions"][reg_target]["metrics"]["ssp126"][str(yr)]["rise_cm"] = round(l_val, 1)
-                        scenarios_json["regions"][reg_target]["metrics"]["ssp126"][str(yr)]["rise_in"] = round(l_val / 2.54, 1)
+                    set_metric(reg_target, "ssp585", yr, h_val)
+                    set_metric(reg_target, "ssp126", yr, l_val)
 
         # Compute Regional means for each defined region
         for reg_key, reg_info in regions_def.items():
             if reg_key in scenarios_json["regions"]:
                 box = reg_info["box"]
-                for yr in [2050, 2100]:
-                    h_val = region_mean(high_chg.sel(year=yr), box)
-                    l_val = region_mean(low_chg.sel(year=yr), box)
+                for yr in YEARS:
+                    set_metric(reg_key, "ssp585", yr, region_mean(decade_mean(high_chg, yr), box))
+                    set_metric(reg_key, "ssp126", yr, region_mean(decade_mean(low_chg, yr), box))
 
-                    scenarios_json["regions"][reg_key]["metrics"]["ssp585"][str(yr)]["rise_cm"] = round(h_val, 1)
-                    scenarios_json["regions"][reg_key]["metrics"]["ssp585"][str(yr)]["rise_in"] = round(h_val / 2.54, 1)
-                    scenarios_json["regions"][reg_key]["metrics"]["ssp126"][str(yr)]["rise_cm"] = round(l_val, 1)
-                    scenarios_json["regions"][reg_key]["metrics"]["ssp126"][str(yr)]["rise_in"] = round(l_val / 2.54, 1)
+        # Keep years in order (2020, 2030, ...) in the saved file
+        for reg in scenarios_json["regions"].values():
+            for scen in reg["metrics"]:
+                reg["metrics"][scen] = dict(sorted(reg["metrics"][scen].items()))
 
         with open("data/scenarios.json", "w") as f:
             json.dump(scenarios_json, f, indent=2)
@@ -169,7 +167,7 @@ def main():
     # regular geographic lat/lon grid (2.0° lat x 2.5° lon).
     # This provides a 60 FPS responsive balance for real-time SVG rendering without lag.
     print(f"Regridding ACCESS-CM2 ocean anomalies onto optimized uniform grid (2.0° lat x 2.5° lon)...")
-    valid_mask = ~np.isnan(h_2100_full)
+    valid_mask = ~np.isnan(high_full[-1])
     lats_v = lat_full[valid_mask]
     lons_v = (lon_full[valid_mask] % 360)
     lons_v = np.where(lons_v > 180, lons_v - 360, lons_v)
@@ -216,10 +214,8 @@ def main():
                         filled[j, i] = np.mean(nbrs)
         return filled
 
-    h_2100_grid = bin_and_smooth(h_2100_full)
-    h_2050_grid = bin_and_smooth(h_2050_full)
-    l_2100_grid = bin_and_smooth(l_2100_full)
-    l_2050_grid = bin_and_smooth(l_2050_full)
+    high_grids = [bin_and_smooth(high_full[k]) for k in range(len(YEARS))]
+    low_grids = [bin_and_smooth(low_full[k]) for k in range(len(YEARS))]
 
     # Build GeoJSON features with strict seamless tiling
     # Nominal overlap of 0.05 deg guarantees zero subpixel anti-aliasing gaps on any display
@@ -230,8 +226,7 @@ def main():
     for j in range(n_lats):
         lat = float(target_lats[j])
         for i in range(n_lons):
-            val_h = h_2100_grid[j, i]
-            if np.isnan(val_h):
+            if np.isnan(high_grids[-1][j, i]):
                 continue # Skip land points
 
             lon = float(target_lons[i])
@@ -248,14 +243,15 @@ def main():
             p2 = [lon_max, lat_max]
             p3 = [lon_max, lat_min]
 
+            # One value per scenario per decade, e.g. "ssp585_2050"
+            props = {}
+            for k, yr in enumerate(YEARS):
+                props[f"ssp126_{yr}"] = float(round(low_grids[k][j, i], 1))
+                props[f"ssp585_{yr}"] = float(round(high_grids[k][j, i], 1))
+
             features.append({
                 "type": "Feature",
-                "properties": {
-                    "ssp126_2050": float(round(l_2050_grid[j, i], 1)),
-                    "ssp126_2100": float(round(l_2100_grid[j, i], 1)),
-                    "ssp585_2050": float(round(h_2050_grid[j, i], 1)),
-                    "ssp585_2100": float(round(val_h, 1))
-                },
+                "properties": props,
                 "geometry": {
                     "type": "Polygon",
                     "coordinates": [[p0, p1, p2, p3, p0]]

@@ -354,6 +354,27 @@ body {
   color: var(--text-dim);
 }
 
+/* Year slider (2020-2100 by decade) */
+.year-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#year-slider {
+  width: 160px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.year-label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  min-width: 2.6rem;
+  color: var(--text-main);
+}
+
 .pill-toggle {
   display: flex;
   background: rgba(15, 23, 42, 0.06);
@@ -553,13 +574,13 @@ body {
   background: linear-gradient(
     to right,
     #9ecae1 0%,
-    #c6dbef 8.33%,
-    #ffffff 16.67%,
-    #fdded5 29.17%,
-    #fbb6a5 41.67%,
-    #f5736e 54.17%,
-    #e63939 66.67%,
-    #b81414 83.33%,
+    #c6dbef 6.25%,
+    #ffffff 12.5%,
+    #fdded5 25%,
+    #fbb6a5 37.5%,
+    #f5736e 50%,
+    #e63939 62.5%,
+    #b81414 81.25%,
     #67000d 100%
   );
   border: 1px solid rgba(148, 163, 184, 0.35);
@@ -752,4 +773,68 @@ body {
     padding: 1.4rem 1.5rem;
     max-width: 100%;
   }
+}
+
+/* Demo video section */
+.video-section {
+  max-width: 860px;
+  margin: 4rem auto 2rem;
+  padding: 0 1.5rem;
+  text-align: center;
+}
+
+.video-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+  color: var(--text-main);
+}
+
+.video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+.video-wrap iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+/* Hover tooltip on the map */
+.map-tooltip {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  padding: 0.5rem 0.7rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  color: var(--text-main);
+  max-width: 230px;
+  line-height: 1.4;
+}
+
+.map-tooltip[hidden] {
+  display: none;
+}
+
+.map-tooltip strong {
+  font-size: 1rem;
+}
+
+.map-tooltip .tt-sub {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
+.ocean-cell:hover {
+  opacity: 1;
 }

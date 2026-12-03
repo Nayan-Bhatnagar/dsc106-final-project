@@ -19,26 +19,9 @@
     <div class="hero-content">
       <h1 class="hero-title">The Uneven Nature of Thermal Sea Level Rise</h1>
       <p class="hero-subtitle">
-        Ocean warming and shifting currents do not raise sea levels uniformly across the globe. Explore how different CMIP6 emissions projections lead to differences in sea level rise from seawater warming (which doesn't account for melting ice-sheets).
+        Will your coast get more sea level rise than others? For most coasts, not by much. But the US Northeast stands out, and everywhere, how much the ocean rises depends on how much we emit. Scroll to explore CMIP6 projections of sea level rise from ocean warming and shifting currents (not including melting ice sheets).
       </p>
 
-      <!-- COLLAPSIBLE WRITE-UP SECTION -->
-      <details class="writeup-toggle">
-        <summary class="writeup-btn">
-          <span class="btn-text">Prototype Status (Write-Up)</span>
-          <span class="toggle-icon">▼</span>
-        </summary>
-        <div class="writeup-content">
-          <h3>What have we done so far?</h3>
-          <p>
-            We built a scrollytelling page around CESM2 sea surface height (<code>zos</code>) from CMIP6. The main map shows sea level change against a 1995-2014 baseline on a blue-to-red scale. Readers can switch between SSP1-2.6 and SSP5-8.5, and between 2050 and 2100. They can also turn on a difference view that shows how much worse the high-emissions future is. An animate button flips between the two scenarios so the gap is easy to see. As you scroll, the map zooms to regions like the US coasts, Hawaii, Bangladesh, and the Pacific atolls, and the numbers below the map update for each one.
-          </p>
-          <h3>What will be the hardest part?</h3>
-          <p>
-            We would say that our main difficulty is that we want to also add panning and zooming into the map, but the problem is how resource intensive it could be. Since our interactive visual is already a bit laggy, adding new features might make it worse. Making the website run smoother will be hard due to the large amount of data we are using, and reducing the resolution of the map would lower quality and make it look more pixelated. Therefore, we plan to try to find more efficient ways to load in and update the data before adding panning and zooming to allow the user to explore the map on their own.
-          </p>
-        </div>
-      </details>
 
       <div class="scroll-prompt">
         <span>Scroll down to begin</span>
@@ -63,22 +46,20 @@
           <span class="step-num">Chapter 01</span>
           <h2 class="step-title">Global Unequal Thermal Rise</h2>
           <p class="step-body">
-            <!-- STORY BEAT: Global Overview -->
-            When ocean water warms, it expands globally, while shifting winds and currents redistribute water regionally. Combining these two CMIP6 thermal and dynamic components shows that the global mean rises by about 18.8 cm under SSP1-2.6 as compared to 36.9 cm under SSP5-8.5 by 2100, with strong regional differences.
+            When ocean water warms it expands, and shifting winds and currents move water around. Together, these raise the ocean by about <span class="stat" data-r="global" data-s="ssp126" data-y="2100">17.8</span> cm by 2100 under low emissions and <span class="stat" data-r="global" data-s="ssp585" data-y="2100">33.8</span> cm under high emissions. Press play to watch the map turn red decade by decade.
           </p>
         </div>
       </div>
 
       <!-- ========================================================
-           STORY BEAT 2: US EAST COAST
+           STORY BEAT 2: US NORTHEAST COAST
            ======================================================== -->
-      <div class="story-step" data-step="east-coast">
+      <div class="story-step" data-step="northeast">
         <div class="card-glass">
           <span class="step-num">Chapter 02</span>
-          <h2 class="step-title">US East Coast</h2>
+          <h2 class="step-title">US Northeast Coast</h2>
           <p class="step-body">
-            <!-- STORY BEAT: US East Coast -->
-            The US East Coast sees sea level rise well above the global average, as it reaches 43.5 cm by 2100 under SSP5-8.5. Due to changes in ocean circulation in the Atlantic, extra water is piled against the eastern coast on top of global thermal expansion.
+            From New Jersey to Maine, sea level rises <span class="stat" data-r="northeast" data-s="ssp126" data-y="2100">30.4</span> cm by 2100 under low emissions and <span class="stat" data-r="northeast" data-s="ssp585" data-y="2100">48.4</span> cm under high emissions, the most of any region in our story and the deepest red on the US coast. Hover over the coast to check spots near you.
           </p>
         </div>
       </div>
@@ -91,8 +72,7 @@
           <span class="step-num">Chapter 03</span>
           <h2 class="step-title">Gulf of Mexico</h2>
           <p class="step-body">
-            <!-- STORY BEAT: US Gulf Coast -->
-            In the Gulf of Mexico, sea level rise reaches 39.4 cm by 2100 under high emissions compared to 21.6 cm under low emissions. The 17.8 cm difference shows how strongly regional ocean warming and Gulf circulation respond to changes in global emissions.
+            The Gulf of Mexico rises <span class="stat" data-r="gulf-coast" data-s="ssp126" data-y="2100">19.3</span> cm under low emissions and <span class="stat" data-r="gulf-coast" data-s="ssp585" data-y="2100">32.7</span> cm under high emissions. On the map, the whole Gulf changes almost as one block because it is a nearly enclosed basin.
           </p>
         </div>
       </div>
@@ -105,8 +85,7 @@
           <span class="step-num">Chapter 04</span>
           <h2 class="step-title">US West Coast</h2>
           <p class="step-body">
-            <!-- STORY BEAT: US West Coast -->
-            Along the US West Coast, sea level rise stays close to or slightly below the global mean, reaching 20.0 cm under SSP1-2.6 and 35.8 cm under SSP5-8.5 by 2100. This is due to how eastern Pacific wind and current patterns partially offset global thermal expansion.
+            The US West Coast rises <span class="stat" data-r="west-coast" data-s="ssp126" data-y="2100">18.4</span> cm under low emissions and <span class="stat" data-r="west-coast" data-s="ssp585" data-y="2100">32.2</span> cm under high emissions, the least of our US regions by 2100.
           </p>
         </div>
       </div>
@@ -119,8 +98,7 @@
           <span class="step-num">Chapter 05</span>
           <h2 class="step-title">Hawaii</h2>
           <p class="step-body">
-            <!-- STORY BEAT: Hawaii -->
-            Surrounding waters near Hawaii experience rapid rise under high emissions, since they already reach 18.2 cm by 2050 and climb to 37.1 cm by 2100, as compared to 21.3 cm by 2100 under SSP1-2.6.
+            The waters around Hawaii rise <span class="stat" data-r="hawaii" data-s="ssp126" data-y="2100">18.9</span> cm under low emissions and <span class="stat" data-r="hawaii" data-s="ssp585" data-y="2100">35.7</span> cm under high emissions, close to the West Coast and the Pacific atolls.
           </p>
         </div>
       </div>
@@ -133,8 +111,7 @@
           <span class="step-num">Chapter 06</span>
           <h2 class="step-title">Bangladesh &amp; Bay of Bengal</h2>
           <p class="step-body">
-            <!-- STORY BEAT: Bangladesh -->
-            The Bay of Bengal shows one of the sharpest emissions gaps among our focus regions: 16.2 cm of rise by 2100 under SSP1-2.6 versus 40.5 cm under SSP5-8.5, which is a 24.3 cm difference caused by Indian Ocean warming and monsoon circulation shifts.
+            The Bay of Bengal rises <span class="stat" data-r="bangladesh" data-s="ssp126" data-y="2100">19.1</span> cm under low emissions and <span class="stat" data-r="bangladesh" data-s="ssp585" data-y="2100">34.4</span> cm under high emissions. Bangladesh's coast is a low, flat delta where millions of people live, so even this much rise means more flooding.
           </p>
         </div>
       </div>
@@ -147,8 +124,7 @@
           <span class="step-num">Chapter 07</span>
           <h2 class="step-title">Pacific Atolls</h2>
           <p class="step-body">
-            <!-- STORY BEAT: Pacific Atolls -->
-            In the equatorial Pacific around Tuvalu and Kiribati, thermal expansion and tropical ocean dynamics combine to raise sea levels by 20.6 cm under SSP1-2.6 and 35.4 cm under SSP5-8.5 by 2100, and this is even before accounting for ice-sheet meltwater, putting these islands' existences at risk.
+            Around Tuvalu and Kiribati, sea level rises <span class="stat" data-r="pacific-atolls" data-s="ssp126" data-y="2100">17.4</span> cm under low emissions and <span class="stat" data-r="pacific-atolls" data-s="ssp585" data-y="2100">32.9</span> cm under high emissions, and that is before adding melting ice, for islands only a few meters above sea level.
           </p>
         </div>
       </div>
@@ -161,8 +137,7 @@
           <span class="step-num">Chapter 08</span>
           <h2 class="step-title">The Path Ahead: Divergence by 2100</h2>
           <p class="step-body">
-            <!-- STORY BEAT: Conclusion -->
-            From ocean warming and circulation alone, global mean sea level rises almost twice as much by 2100 under SSP5-8.5 (36.9 cm) as under SSP1-2.6 (18.8 cm). Adding ice-sheet and glacier meltwater would make the totals even higher, showing how important emissions choices are.
+            In 2050, the two futures are less than a centimeter apart globally (<span class="stat" data-r="global" data-s="ssp126" data-y="2050">8.4</span> vs <span class="stat" data-r="global" data-s="ssp585" data-y="2050">9.1</span> cm). By 2100, high emissions nearly double the rise (<span class="stat" data-r="conclusion" data-s="ssp585" data-y="2100">33.8</span> vs <span class="stat" data-r="conclusion" data-s="ssp126" data-y="2100">17.8</span> cm). Press play to watch them split. Melting ice would push both even higher.
           </p>
         </div>
       </div>
@@ -188,9 +163,10 @@
 
         <div class="control-group">
           <label class="control-label">Projection Year</label>
-          <div class="pill-toggle year-toggle" role="radiogroup">
-            <button class="toggle-btn" data-year="2050">2050</button>
-            <button class="toggle-btn active" data-year="2100">2100</button>
+          <div class="year-slider-wrap">
+            <button id="btn-play-years" class="action-btn" title="Play through the decades">▶</button>
+            <input type="range" id="year-slider" min="2020" max="2100" step="10" value="2100">
+            <span id="year-label" class="year-label">2100</span>
           </div>
         </div>
 
@@ -237,12 +213,12 @@
         <div class="map-legend" id="map-legend">
           <div class="legend-title">CMIP6 Ocean Model (Excl. Ice-Sheet Melt)</div>
           <div class="legend-row">
-            <span class="legend-subtitle">Thermosteric &amp; Dynamic Sea Level Rise (cm vs 1995–2014)</span>
+            <span class="legend-subtitle">Thermosteric &amp; Dynamic Sea Level Rise (cm vs 1995–2014, 10-year average ending in the selected year)</span>
             <div class="color-ramp-bar"></div>
             <div class="ramp-labels">
-              <span class="ramp-label left">−20 cm</span>
-              <span class="ramp-label center">+40 cm</span>
-              <span class="ramp-label right">+100 cm</span>
+              <span class="ramp-label left">−10 cm</span>
+              <span class="ramp-label center">+30 cm</span>
+              <span class="ramp-label right">+70 cm</span>
             </div>
           </div>
         </div>
@@ -254,16 +230,31 @@
   <!-- ========================================================
        FOOTER & METHODOLOGY
        ======================================================== -->
+  <!-- DEMO VIDEO (YouTube: https://www.youtube.com/watch?v=aLcm0B3ShtY) -->
+  <section class="video-section">
+    <h2 class="video-title">Watch our 2-minute demo</h2>
+    <div class="video-wrap">
+      <iframe src="https://www.youtube.com/embed/aLcm0B3ShtY" title="Project demo video"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen></iframe>
+    </div>
+  </section>
+
   <footer class="site-footer">
     <div class="footer-inner">
       <p><strong>CMIP6 Thermosteric &amp; Dynamic Sea Level Rise Explorer</strong></p>
+      <p>By The Visualization Wizards: Ethan Baquiran, Nayan Bhatnagar, Bassam Hajjawi</p>
       <p class="data-attribution">
         Data source: CMIP6 Climate Model Intercomparison Project Phase 6 (ACCESS-CM2 model, table Omon, variables 'zos' dynamic sea surface height + 'zostoga' global average thermosteric sea level change; excludes ice-sheet melt and land subsidence) via Google Cloud Public Datasets.
+      </p>
+      <p class="data-attribution">
+        Method: we add the global thermal expansion (zostoga) to the regional sea surface height (zos), measure the change from the 1995–2014 average, and show each year as the 10-year average ending in that year (e.g. 2050 = 2041–2050). Values are regridded onto a 2° × 2.5° map grid, and region numbers are area-weighted averages over each region's box.
       </p>
     </div>
   </footer>
 
   <!-- MAIN D3 SCRIPT -->
+  <div id="map-tooltip" class="map-tooltip" hidden></div>
   <script src="main.js"></script>
 </body>
 </html>

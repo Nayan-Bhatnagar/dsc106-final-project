@@ -13,7 +13,7 @@
   const state = {
     region: "global",
     scenario: "ssp126", // 'ssp126' (Low) or 'ssp585' (High)
-    year: 2100,         // 2050 or 2100
+    year: 2100,         // decade from 2020 to 2100 (10-year average ending that year)
     showDifference: false,
     isAnimating: false,
     worldData: null,
@@ -45,9 +45,10 @@
 
   const pathGenerator = d3.geoPath().projection(projection);
 
-  // Light-blue (negative) to pure-red (positive) colormap from -20 cm to +100 cm
+  // Light-blue (negative) to red (positive) colormap from -10 cm to +70 cm.
+  // Almost all values fall between 0 and 70 cm, so this range shows the most contrast.
   const oceanColorScale = d3.scaleLinear()
-    .domain([-20, -10, 0, 15, 30, 45, 60, 80, 100])
+    .domain([-10, -5, 0, 10, 20, 30, 40, 55, 70])
     .range([
       "#9ecae1", // Light Blue (-20 cm)
       "#c6dbef", // Pale Ice Blue (-10 cm)
@@ -114,6 +115,7 @@
 
       renderBaseMap();
       renderOceanGrid();
+      fillChapterNumbers();
       updateMetricBar();
       handleResize();
 
@@ -148,10 +150,72 @@
       .join("path")
       .attr("class", "ocean-cell")
       .attr("d", pathGenerator)
-      .style("fill", d => oceanColorScale(d.properties[key] ?? 0));
+      .style("fill", d => oceanColorScale(d.properties[key] ?? 0))
+      .on("mousemove", (event, d) => showTooltip(event, d))
+      .on("mouseleave", hideTooltip);
+  }
+
+  // ========================================================
+  // HOVER TOOLTIP: value at the cell under the mouse
+  // ========================================================
+  const tooltip = document.getElementById("map-tooltip");
+  let hoveredCell = null;
+
+  function tooltipHTML(d) {
+    const yr = state.year;
+    const low = d.properties[`ssp126_${yr}`];
+    const high = d.properties[`ssp585_${yr}`];
+
+    // Cell center from its corners
+    const corners = d.geometry.coordinates[0];
+    const lon = (corners[0][0] + corners[2][0]) / 2;
+    const lat = (corners[0][1] + corners[1][1]) / 2;
+    const place = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? "E" : "W"}`;
+
+    if (state.showDifference) {
+      const diff = high - low;
+      const moreOrLess = diff >= 0 ? "more" : "less";
+      return `<strong>${Math.abs(diff).toFixed(1)} cm</strong> ${moreOrLess} under high emissions by ${yr}<br><span class="tt-sub">${place}</span>`;
+    }
+    const val = state.scenario === "ssp585" ? high : low;
+    const name = state.scenario === "ssp585" ? "High emissions" : "Low emissions";
+    return `<strong>${val >= 0 ? "+" : ""}${val.toFixed(1)} cm</strong> by ${yr} · ${name}<br><span class="tt-sub">${place}</span>`;
+  }
+
+  function showTooltip(event, d) {
+    hoveredCell = d;
+    tooltip.innerHTML = tooltipHTML(d);
+    tooltip.hidden = false;
+    // Keep the tooltip on screen near the right edge
+    const x = event.clientX + 14 + 230 > window.innerWidth ? event.clientX - 244 : event.clientX + 14;
+    tooltip.style.left = `${x}px`;
+    tooltip.style.top = `${event.clientY + 14}px`;
+  }
+
+  function hideTooltip() {
+    hoveredCell = null;
+    tooltip.hidden = true;
   }
 
 
+
+  // Fill numbers in the chapter text from scenarios.json so they always match the data.
+  // <span class="stat" data-r="northeast" data-s="ssp585" data-y="2100"></span> -> rise in cm
+  // Add data-diff="true" to show (high minus low) instead.
+  function fillChapterNumbers() {
+    document.querySelectorAll(".stat").forEach(el => {
+      const metrics = state.scenarioData.regions[el.dataset.r]?.metrics;
+      if (!metrics) return;
+      const yr = el.dataset.y || "2100";
+      let val;
+      if (el.dataset.diff) {
+        val = metrics.ssp585[yr].rise_cm - metrics.ssp126[yr].rise_cm;
+      } else {
+        val = metrics[el.dataset.s][yr].rise_cm;
+      }
+      el.textContent = val.toFixed(1);
+    });
+  }
 
   // ========================================================
   // 5. CAMERA & REGION ZOOM TRANSITIONS (GPU Compositor CSS)
@@ -204,6 +268,9 @@
         return oceanColorScale(d.properties[key] ?? 0);
       });
 
+    // If the mouse is over a cell, update its tooltip too
+    if (hoveredCell) tooltip.innerHTML = tooltipHTML(hoveredCell);
+
     // Update Metric Bar with Rolling Numbers
     updateMetricBar(animated);
   }
@@ -227,19 +294,11 @@
     const diffValCm = highMetrics.rise_cm - lowMetrics.rise_cm;
     const diffValIn = diffValCm / 2.54;
 
-    let targetRiseCm, targetRiseIn;
-
-    if (state.showDifference) {
-      targetRiseCm = diffValCm;
-      targetRiseIn = diffValIn;
-    } else {
-      const activeMetrics = (reg.metrics[state.scenario] && reg.metrics[state.scenario][state.year])
-        ? reg.metrics[state.scenario][state.year]
-        : (reg.metrics[state.scenario] ? reg.metrics[state.scenario]["2100"] : reg.metrics.ssp126["2100"]);
-
-      targetRiseCm = activeMetrics.rise_cm;
-      targetRiseIn = activeMetrics.rise_in;
-    }
+    // The rise number always shows the selected scenario
+    // (the difference already has its own box next to it)
+    const activeMetrics = reg.metrics[state.scenario][state.year] || reg.metrics[state.scenario]["2100"];
+    const targetRiseCm = activeMetrics.rise_cm;
+    const targetRiseIn = activeMetrics.rise_in;
 
     const formatSigned = (val) => {
       const num = typeof val === "number" ? val : parseFloat(val);
@@ -315,16 +374,47 @@
       });
     });
 
-    // Year Buttons
-    const yearBtns = document.querySelectorAll(".year-toggle .toggle-btn");
-    yearBtns.forEach(btn => {
-      btn.addEventListener("click", () => {
-        yearBtns.forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        state.year = parseInt(btn.getAttribute("data-year"), 10);
-        updateDataViews(true);
-      });
+    // Year Slider (2020-2100 by decade; each value is a 10-year average)
+    const yearSlider = document.getElementById("year-slider");
+    const yearLabel = document.getElementById("year-label");
+
+    function setYear(yr) {
+      state.year = yr;
+      yearSlider.value = yr;
+      yearLabel.textContent = yr;
+      updateDataViews(true);
+    }
+
+    yearSlider.addEventListener("input", () => setYear(+yearSlider.value));
+
+    // Play button: steps through the decades so you can watch the two futures split
+    const btnPlay = document.getElementById("btn-play-years");
+    let playTimer = null;
+
+    function stopPlaying() {
+      clearInterval(playTimer);
+      playTimer = null;
+      btnPlay.textContent = "▶";
+    }
+
+    btnPlay.addEventListener("click", () => {
+      if (playTimer) {
+        stopPlaying();
+        return;
+      }
+      btnPlay.textContent = "⏸";
+      if (state.year >= 2100) setYear(2020); // start over from the beginning
+      playTimer = setInterval(() => {
+        if (state.year >= 2100) {
+          stopPlaying();
+        } else {
+          setYear(state.year + 10);
+        }
+      }, 900);
     });
+
+    // Dragging the slider yourself stops the playback
+    yearSlider.addEventListener("pointerdown", stopPlaying);
 
     // Difference Button
     const btnDiff = document.getElementById("btn-difference");
