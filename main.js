@@ -45,22 +45,19 @@
 
   const pathGenerator = d3.geoPath().projection(projection);
 
-  // Classic Scientific Blue-White-Red (RdBu_r) colormap matching matplotlib / ColorBrewer
-  // Strictly symmetric domain centered on 0 cm (-35 cm to +35 cm)
+  // Light-blue (negative) to pure-red (positive) colormap from -20 cm to +100 cm
   const oceanColorScale = d3.scaleLinear()
-    .domain([-35, -24, -14, -6, -2, 0, 2, 6, 14, 24, 35])
+    .domain([-20, -10, 0, 15, 30, 45, 60, 80, 100])
     .range([
-      "#053061", // Deep Navy Blue (<= -35 cm)
-      "#2166ac", // Rich Cobalt Blue (-24 cm)
-      "#4393c3", // Medium Steel Blue (-14 cm)
-      "#92c5de", // Light Sky Blue (-6 cm)
-      "#d1e5f0", // Very Pale Ice Blue (-2 cm)
-      "#ffffff", // Pure White Baseline (0 cm)
-      "#fddbc7", // Very Pale Peach (+2 cm)
-      "#f4a582", // Coral Pink (+6 cm)
-      "#d6604d", // Medium Coral Red (+14 cm)
-      "#b2182b", // Crimson Red (+24 cm)
-      "#67001f"  // Dark Maroon (>= +35 cm)
+      "#9ecae1", // Light Blue (-20 cm)
+      "#c6dbef", // Pale Ice Blue (-10 cm)
+      "#ffffff", // Pure White (0 cm)
+      "#fdded5", // Very Pale Red (+15 cm)
+      "#fbb6a5", // Light Red (+30 cm)
+      "#f5736e", // Medium Red (+45 cm)
+      "#e63939", // Bright Pure Red (+60 cm)
+      "#b81414", // Deep Crimson (+80 cm)
+      "#67000d"  // Dark Maroon Red (+100 cm)
     ])
     .clamp(true);
 
@@ -74,7 +71,7 @@
     .attr("height", "140%");
 
   oceanFilter.append("feGaussianBlur")
-    .attr("stdDeviation", 1.8)
+    .attr("stdDeviation", 1.3)
     .attr("result", "blur");
 
   // SVG Layer Groups (in precise z-index order)
@@ -157,7 +154,7 @@
 
 
   // ========================================================
-  // 5. CAMERA & REGION ZOOM TRANSITIONS (GPU Accelerated)
+  // 5. CAMERA & REGION ZOOM TRANSITIONS (GPU Compositor CSS)
   // ========================================================
   function transitionToRegion(regionId, immediate = false) {
     state.region = regionId;
@@ -175,14 +172,16 @@
     const tx = (width / 2) * (1 - k) - k * baseScale * (Math.PI / 180) * targetLon;
     const ty = (height / 2) * (1 - k) + k * baseScale * (Math.PI / 180) * targetLat;
 
+    const svgNode = svg.node();
+    const targetTransform = `translate3d(${tx}px, ${ty}px, 0) scale(${k})`;
+
     if (immediate) {
-      gZoom.interrupt("camera-pan")
-        .attr("transform", `translate(${tx}, ${ty}) scale(${k})`);
+      svgNode.style.transition = "none";
+      svgNode.style.transform = targetTransform;
+      void svgNode.getBoundingClientRect(); // flush layout before restoring transition
+      svgNode.style.transition = "";
     } else {
-      gZoom.transition("camera-pan")
-        .duration(1100)
-        .ease(d3.easeCubicInOut)
-        .attr("transform", `translate(${tx}, ${ty}) scale(${k})`);
+      svgNode.style.transform = targetTransform;
     }
 
     updateMetricBar(true);
@@ -218,8 +217,6 @@
     const elRiseIn = document.getElementById("metric-rise-in");
     const elDiffCm = document.getElementById("metric-diff-cm");
     const elDiffIn = document.getElementById("metric-diff-in");
-    const elVulnPill = document.getElementById("metric-vuln-pill");
-    const elVulnScore = document.getElementById("metric-vuln-score");
 
     elRegion.textContent = reg.name;
 
@@ -235,8 +232,6 @@
     if (state.showDifference) {
       targetRiseCm = diffValCm;
       targetRiseIn = diffValIn;
-      elVulnPill.textContent = "Difference View";
-      elVulnScore.textContent = "SSP5-8.5 minus SSP1-2.6";
     } else {
       const activeMetrics = (reg.metrics[state.scenario] && reg.metrics[state.scenario][state.year])
         ? reg.metrics[state.scenario][state.year]
@@ -244,8 +239,6 @@
 
       targetRiseCm = activeMetrics.rise_cm;
       targetRiseIn = activeMetrics.rise_in;
-      elVulnPill.textContent = state.scenario === "ssp126" ? "SSP1-2.6 (Low)" : "SSP5-8.5 (High)";
-      elVulnScore.textContent = `Year: ${state.year} Projection`;
     }
 
     const formatSigned = (val) => {
