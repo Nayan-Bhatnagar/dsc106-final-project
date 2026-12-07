@@ -573,15 +573,15 @@ body {
   border-radius: 9999px;
   background: linear-gradient(
     to right,
-    #9ecae1 0%,
-    #c6dbef 6.25%,
-    #ffffff 12.5%,
-    #fdded5 25%,
-    #fbb6a5 37.5%,
-    #f5736e 50%,
-    #e63939 62.5%,
-    #b81414 81.25%,
-    #67000d 100%
+    #d9c7a7 0%,
+    #ece3d2 6.25%,
+    #f7fbff 12.5%,
+    #deebf7 25%,
+    #c6dbef 37.5%,
+    #9ecae1 50%,
+    #6baed6 62.5%,
+    #2171b5 81.25%,
+    #08306b 100%
   );
   border: 1px solid rgba(148, 163, 184, 0.35);
   margin-top: 0.25rem;

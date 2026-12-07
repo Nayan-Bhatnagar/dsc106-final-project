@@ -45,20 +45,21 @@
 
   const pathGenerator = d3.geoPath().projection(projection);
 
-  // Light-blue (negative) to red (positive) colormap from -10 cm to +70 cm.
+  // Blue colormap from -10 cm to +70 cm: darker blue = more sea level rise.
+  // The few spots where sea level falls are shown in sand so they stand out.
   // Almost all values fall between 0 and 70 cm, so this range shows the most contrast.
   const oceanColorScale = d3.scaleLinear()
     .domain([-10, -5, 0, 10, 20, 30, 40, 55, 70])
     .range([
-      "#9ecae1", // Light Blue (-20 cm)
-      "#c6dbef", // Pale Ice Blue (-10 cm)
-      "#ffffff", // Pure White (0 cm)
-      "#fdded5", // Very Pale Red (+15 cm)
-      "#fbb6a5", // Light Red (+30 cm)
-      "#f5736e", // Medium Red (+45 cm)
-      "#e63939", // Bright Pure Red (+60 cm)
-      "#b81414", // Deep Crimson (+80 cm)
-      "#67000d"  // Dark Maroon Red (+100 cm)
+      "#d9c7a7", // Sand (-10 cm, sea level falls)
+      "#ece3d2", // Pale sand (-5 cm)
+      "#f7fbff", // Near white (0 cm)
+      "#deebf7", // Very pale blue (+10 cm)
+      "#c6dbef", // Pale blue (+20 cm)
+      "#9ecae1", // Light blue (+30 cm)
+      "#6baed6", // Medium blue (+40 cm)
+      "#2171b5", // Deep blue (+55 cm)
+      "#08306b"  // Navy (+70 cm)
     ])
     .clamp(true);
 
