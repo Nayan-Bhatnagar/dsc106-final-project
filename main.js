@@ -87,6 +87,18 @@
     .attr("filter", "url(#ocean-smooth-filter)");
   const gLand = gZoom.append("g").attr("class", "layer-land");
 
+  // Copy of the land just past the 180° line, one world-width to the right.
+  // Without it, zooming in near the date line (Pacific Atolls) leaves half the screen blank.
+  // (The ocean copy lives inside gOcean so the blur blends across the line.)
+  const gLandWrap = gZoom.append("g").attr("class", "layer-land-wrap");
+
+  // Move the copies one world-width (360° of longitude) to the right
+  function placeWrapCopies() {
+    const worldWidth = 2 * Math.PI * projection.scale();
+    gLandWrap.attr("transform", `translate(${worldWidth}, 0)`);
+    gOcean.selectAll(".wrap-cell").attr("transform", `translate(${worldWidth}, 0)`);
+  }
+
   // Sphere ocean background & Graticules
   gSphere.append("rect")
     .attr("class", "sphere-bg")
@@ -141,19 +153,47 @@
       .join("path")
       .attr("class", "country-land")
       .attr("d", pathGenerator);
+
+    gLandWrap.selectAll(".country-land")
+      .data(countries.features)
+      .join("path")
+      .attr("class", "country-land")
+      .attr("d", pathGenerator);
   }
 
   function renderOceanGrid() {
     const key = `${state.scenario}_${state.year}`;
 
+    const cells = state.oceanData.features;
+
+    // The grid column centered on 180° was cut in half at the map edge (it stops at -178.75°).
+    // Add its other half (178.75° to 180°) so there is no gap at the date line.
+    const missingHalves = cells
+      .filter(d => d.geometry.coordinates[0][0][0] === -180)
+      .map(d => {
+        const [lat0, lat1] = [d.geometry.coordinates[0][0][1], d.geometry.coordinates[0][1][1]];
+        return {
+          type: "Feature",
+          properties: d.properties,
+          geometry: { type: "Polygon", coordinates: [[[178.75, lat0], [178.75, lat1], [180, lat1], [180, lat0], [178.75, lat0]]] }
+        };
+      });
+
+    // Copy of the western Pacific (west of 120°W), shown just east of 180° on the Pacific Atolls chapter
+    const wrapCopies = cells
+      .filter(d => d.geometry.coordinates[0][0][0] < -120)
+      .map(d => ({ ...d, wrap: true }));
+
     gOcean.selectAll(".ocean-cell")
-      .data(state.oceanData.features)
+      .data(cells.concat(missingHalves, wrapCopies))
       .join("path")
-      .attr("class", "ocean-cell")
+      .attr("class", d => d.wrap ? "ocean-cell wrap-cell" : "ocean-cell")
       .attr("d", pathGenerator)
       .style("fill", d => oceanColorScale(d.properties[key] ?? 0))
       .on("mousemove", (event, d) => showTooltip(event, d))
       .on("mouseleave", hideTooltip);
+
+    placeWrapCopies();
   }
 
   // ========================================================
@@ -237,6 +277,11 @@
     const tx = (width / 2) * (1 - k) - k * baseScale * (Math.PI / 180) * targetLon;
     const ty = (height / 2) * (1 - k) + k * baseScale * (Math.PI / 180) * targetLat;
 
+    // Only show the copies past 180° when zoomed in near the date line
+    const nearDateLine = regionId === "pacific-atolls";
+    gOcean.classed("show-wrap", nearDateLine);
+    gLandWrap.classed("show-wrap", nearDateLine);
+
     const svgNode = svg.node();
     const targetTransform = `translate3d(${tx}px, ${ty}px, 0) scale(${k})`;
 
@@ -260,7 +305,7 @@
 
     // Direct synchronous style update:
     // Sets CSS inline style property 'fill', triggering GPU hardware-accelerated CSS transition
-    gOcean.selectAll(".ocean-cell")
+    gZoom.selectAll(".ocean-cell")
       .style("fill", d => {
         if (state.showDifference) {
           const delta = (d.properties[`ssp585_${state.year}`] ?? 0) - (d.properties[`ssp126_${state.year}`] ?? 0);
@@ -497,8 +542,9 @@
       .translate([width / 2, height / 2]);
 
     gGraticule.selectAll("path").attr("d", pathGenerator);
-    gLand.selectAll(".country-land").attr("d", pathGenerator);
-    gOcean.selectAll(".ocean-cell").attr("d", pathGenerator);
+    gZoom.selectAll(".country-land").attr("d", pathGenerator);
+    gZoom.selectAll(".ocean-cell").attr("d", pathGenerator);
+    placeWrapCopies();
 
     transitionToRegion(state.region, true);
   }

@@ -838,3 +838,19 @@ body {
 .ocean-cell:hover {
   opacity: 1;
 }
+
+/* Let the map draw past its right edge so the Pacific copy shows when zoomed in */
+#sea-level-map {
+  overflow: visible;
+}
+
+/* Copies past the 180° line: hidden except on the Pacific Atolls chapter */
+.wrap-cell,
+.layer-land-wrap {
+  visibility: hidden;
+}
+
+.show-wrap .wrap-cell,
+.layer-land-wrap.show-wrap {
+  visibility: visible;
+}
