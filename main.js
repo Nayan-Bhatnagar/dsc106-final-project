@@ -16,6 +16,8 @@
     year: 2100,         // decade from 2020 to 2100 (10-year average ending that year)
     showDifference: false,
     isAnimating: false,
+    isDragging: false,
+    camera: { tx: 0, ty: 0, k: 1 },
     worldData: null,
     scenarioData: null,
     oceanData: null
@@ -134,6 +136,7 @@
 
       initScrollama();
       initUIControls();
+      initMapZoomPan();
 
       window.addEventListener("resize", debounce(handleResize, 200));
     } catch (err) {
@@ -224,6 +227,7 @@
   }
 
   function showTooltip(event, d) {
+    if (state.isDragging) return;
     hoveredCell = d;
     tooltip.innerHTML = tooltipHTML(d);
     tooltip.hidden = false;
@@ -261,6 +265,143 @@
   // ========================================================
   // 5. CAMERA & REGION ZOOM TRANSITIONS (GPU Compositor CSS)
   // ========================================================
+  function applyCameraTransform(tx, ty, k, durationMs = 1000) {
+    const clampedK = Math.max(1, Math.min(20, k));
+    let nextTx = tx;
+    let nextTy = ty;
+
+    if (clampedK <= 1.001) {
+      nextTx = 0;
+      nextTy = 0;
+    } else {
+      const wrapAllowance = state.region === "pacific-atolls" ? clampedK * width * 0.25 : 0;
+      const minTx = width * (1 - clampedK) - wrapAllowance;
+      const minTy = height * (1 - clampedK);
+      nextTx = Math.min(0, Math.max(minTx, nextTx));
+      nextTy = Math.min(0, Math.max(minTy, nextTy));
+    }
+
+    state.camera = { tx: nextTx, ty: nextTy, k: clampedK };
+
+    const canPan = clampedK > 1.01;
+    container.classList.toggle("can-pan", canPan);
+
+    const btnZoomIn = document.getElementById("btn-zoom-in");
+    const btnZoomOut = document.getElementById("btn-zoom-out");
+    if (btnZoomIn) btnZoomIn.disabled = clampedK >= 19.99;
+    if (btnZoomOut) btnZoomOut.disabled = !canPan;
+
+    const svgNode = svg.node();
+    const targetTransform = `translate3d(${nextTx}px, ${nextTy}px, 0) scale(${clampedK})`;
+
+    if (durationMs === 0) {
+      svgNode.style.transition = "none";
+      svgNode.style.transform = targetTransform;
+      void svgNode.getBoundingClientRect(); // flush layout before restoring transition
+      svgNode.style.transition = "";
+    } else {
+      svgNode.style.transition = `transform ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      svgNode.style.transform = targetTransform;
+    }
+  }
+
+  function zoomAtPoint(factor, cx, cy, durationMs = 280) {
+    const { tx, ty, k } = state.camera;
+    const kNext = Math.max(1, Math.min(20, k * factor));
+    const ratio = kNext / k;
+    const txNext = cx - (cx - tx) * ratio;
+    const tyNext = cy - (cy - ty) * ratio;
+    applyCameraTransform(txNext, tyNext, kNext, durationMs);
+  }
+
+  function initMapZoomPan() {
+    const btnIn = document.getElementById("btn-zoom-in");
+    const btnOut = document.getElementById("btn-zoom-out");
+    const btnReset = document.getElementById("btn-zoom-reset");
+
+    if (btnIn) {
+      btnIn.addEventListener("click", () => {
+        zoomAtPoint(1.6, width / 2, height / 2, 280);
+      });
+    }
+
+    if (btnOut) {
+      btnOut.addEventListener("click", () => {
+        zoomAtPoint(1 / 1.6, width / 2, height / 2, 280);
+      });
+    }
+
+    if (btnReset) {
+      btnReset.addEventListener("click", () => {
+        transitionToRegion(state.region, false);
+      });
+    }
+
+    // Double-click on map to zoom in toward cursor
+    container.addEventListener("dblclick", e => {
+      if (e.target.closest(".map-zoom-controls")) return;
+      const rect = container.getBoundingClientRect();
+      zoomAtPoint(1.8, e.clientX - rect.left, e.clientY - rect.top, 320);
+    });
+
+    // Scroll wheel / trackpad zoom when cursor is over the map
+    container.addEventListener("wheel", e => {
+      e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const sensitivity = (e.ctrlKey || e.metaKey) ? 0.008 : 0.0025;
+      const factor = Math.exp(-delta * sensitivity);
+      zoomAtPoint(factor, e.clientX - rect.left, e.clientY - rect.top, 0);
+    }, { passive: false });
+
+    // Click-and-drag panning when zoomed in
+    let activePointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let startTx = 0;
+    let startTy = 0;
+
+    container.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || state.camera.k <= 1.01) return;
+      if (e.target.closest(".map-zoom-controls")) return;
+
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      startTx = state.camera.tx;
+      startTy = state.camera.ty;
+      state.isDragging = true;
+      container.classList.add("is-panning");
+      hideTooltip();
+
+      try {
+        container.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    });
+
+    container.addEventListener("pointermove", e => {
+      if (!state.isDragging || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      applyCameraTransform(startTx + dx, startTy + dy, state.camera.k, 0);
+    });
+
+    function endPan(e) {
+      if (!state.isDragging || e.pointerId !== activePointerId) return;
+      state.isDragging = false;
+      activePointerId = null;
+      container.classList.remove("is-panning");
+      try {
+        if (container.hasPointerCapture(e.pointerId)) {
+          container.releasePointerCapture(e.pointerId);
+        }
+      } catch (_) {}
+    }
+
+    container.addEventListener("pointerup", endPan);
+    container.addEventListener("pointercancel", endPan);
+  }
+
   function transitionToRegion(regionId, immediate = false) {
     state.region = regionId;
     const reg = state.scenarioData.regions[regionId];
@@ -282,17 +423,7 @@
     gOcean.classed("show-wrap", nearDateLine);
     gLandWrap.classed("show-wrap", nearDateLine);
 
-    const svgNode = svg.node();
-    const targetTransform = `translate3d(${tx}px, ${ty}px, 0) scale(${k})`;
-
-    if (immediate) {
-      svgNode.style.transition = "none";
-      svgNode.style.transform = targetTransform;
-      void svgNode.getBoundingClientRect(); // flush layout before restoring transition
-      svgNode.style.transition = "";
-    } else {
-      svgNode.style.transform = targetTransform;
-    }
+    applyCameraTransform(tx, ty, k, immediate ? 0 : 1000);
 
     updateMetricBar(true);
   }
